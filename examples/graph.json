@@ -1,0 +1,30 @@
+{
+  "kind": "chart",
+  "extraction": "agent_reviewed",
+  "title": "Synthetic response by group (example only)",
+  "chart_type": "bar",
+  "show_values": true,
+  "show_sample_size": true,
+  "value_format": ".1f",
+  "series": [
+    {
+      "id": "response",
+      "name": "Response (%)",
+      "chart_type": "bar",
+      "error_label": "SD",
+      "error_evidence": {"source": "example_results", "row": 1, "quote": "Group,Response (%),Response_SD,Response_n"},
+      "evidence": {"source": "example_results", "row": 1, "quote": "Group,Response (%),Response_SD,Response_n"},
+      "rows": [
+        {"id": "control-response", "x": "Control", "y": "10", "err": "1.2", "error_column": "Response_SD", "n": "3", "n_column": "Response_n", "evidence": {"table": "example_results", "row": 2, "column": "Response (%)", "x_column": "Group"}},
+        {"id": "treatment-response", "x": "Treatment", "y": "25", "err": "2.0", "error_column": "Response_SD", "n": "3", "n_column": "Response_n", "evidence": {"table": "example_results", "row": 3, "column": "Response (%)", "x_column": "Group"}}
+      ]
+    }
+  ],
+  "axes": {
+    "x": {"label": "Group", "evidence": {"source": "example_results", "row": 1, "quote": "Group,Response (%),Response_SD,Response_n"}},
+    "y": {"label": "Response (%)", "evidence": {"source": "example_results", "row": 1, "quote": "Group,Response (%),Response_SD,Response_n"}}
+  },
+  "annotations": [
+    {"id": "control-treatment-p", "type": "significance", "text": "p = 0.01", "targets": ["Control", "Treatment"], "evidence": {"source": "example_notes", "page": 1, "quote": "Control versus Treatment: p = 0.01."}}
+  ]
+}
