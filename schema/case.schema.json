@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Accepted one-case input (tolerant superset)",
+  "type": "object",
+  "required": ["case_id"],
+  "properties": {
+    "case_id": {"type": "string"},
+    "task": {"type": ["string", "object"]},
+    "workorder": {"const": "source_value_chart"},
+    "output_contract": {"description": "Original object, field map, schema, or field list; every key is mirrored at the result root."},
+    "materials": {"description": "Inline tables/text or references to actual CSV, TSV, JSON, XLSX, PDF, SVG, or image files."},
+    "attachments": {"type": "array"},
+    "tables": {"type": ["array", "object"]},
+    "graph": {"$ref": "graph.schema.json"},
+    "constraints": {"type": "object"},
+    "export": {"type": "object"}
+  },
+  "additionalProperties": true
+}
