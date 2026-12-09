@@ -1,0 +1,18 @@
+{
+  "case_id": "example-synthetic-chart-001",
+  "example": true,
+  "synthetic_data": true,
+  "task": "EXAMPLE ONLY: create a grouped-source bar chart with SD error bars, sample sizes and the supplied significance label. These values are synthetic and are not experimental results or an official test case.",
+  "output_contract": ["editable_source", "exports", "preview", "data_map", "annotation_check", "evidence", "verification", "change_log", "status"],
+  "materials": [
+    {
+      "name": "example_results",
+      "filename": "example_results.csv",
+      "text": "Group,Response (%),Response_SD,Response_n\nControl,10,1.2,3\nTreatment,25,2.0,3\n"
+    },
+    {
+      "name": "example_notes",
+      "text": "Control versus Treatment: p = 0.01."
+    }
+  ]
+}
