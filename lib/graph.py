@@ -353,6 +353,51 @@ def _normalize_series(item: dict[str, Any], series_index: int, panel_id: str, ch
                 issues.append({"field": field, "reason": "point lacks a finite numeric y/value/median; removed"})
                 continue
             ev = evidence_dict(point.get("evidence") or point.get("source"))
+            reading = normalize_text(point.get("reading") or ev.get("reading"))
+            if reading in ("native_text", "printed_text", "native_visual", "visual"):
+                x_value = point.get("x") if point.get("x") is not None else point.get("category", point.get("label"))
+                if x_value is None or not cell_text(x_value).strip():
+                    issues.append({"field": field, "reason": "native observation requires an explicit x/category label; removed"})
+                    continue
+                ev["reading"] = "native_visual" if reading in ("native_visual", "visual") else "native_text"
+                ev = resolve_evidence(ev, bundle)
+                if ev["reading"] == "native_text":
+                    supported = ev.get("valid") and numbers_supported(str(y_value), ev)[0] and label_supported(x_value, ev)
+                else:
+                    supported = ev.get("valid") and ev.get("locator_only") and ev.get("region") is not None
+                if not supported:
+                    issues.append({"field": field, "reason": "native text observation must quote both x and y verbatim; native visual observation requires a valid source/page/region locator; removed"})
+                    continue
+                y_column = str(point.get("column") or ev.get("column") or ev.get("field") or name)
+                x_column = str(point.get("x_column") or ev.get("x_column") or "observed_category")
+                ev.update({"column": y_column, "x_column": x_column})
+                render_y, render_x = _render_float(y_value), _render_float(x_value) if _is_number(x_value) else None
+                if render_y is None or (_is_number(x_value) and render_x is None):
+                    issues.append({"field": field, "reason": "observed value exceeds finite rendering range or loses material precision"})
+                    continue
+                point_id = safe_id(point.get("id") or f"{series_id}-obs{row_index}", "p", used_point_ids)
+                normalized = {"id": point_id, "x": render_x if _is_number(x_value) else str(x_value), "x_raw": cell_text(x_value), "y": render_y, "y_raw": cell_text(y_value), "column": y_column, "x_column": x_column, "evidence": ev, "reading": ev["reading"]}
+                evidence_rows.append(make_evidence(f"{ev['reading']} data {name}: x={x_value}, y={y_value}", ev, "data", point_id))
+                if point.get("err") is not None:
+                    error_label = str(item.get("error_label") or point.get("error_label") or "").strip()
+                    meaning = resolve_evidence(item.get("error_evidence") or point.get("error_evidence"), bundle)
+                    error_ok = _is_number(point.get("err")) and error_label and meaning.get("valid") and label_supported(error_label, meaning)
+                    if ev["reading"] == "native_text":
+                        error_ok = error_ok and numbers_supported(str(point.get("err")), ev)[0]
+                    if not error_ok:
+                        issues.append({"field": f"{field}.err", "reason": "observed error requires numeric value, sourced meaning, and (for native text) a verbatim value; error bar omitted"})
+                    else:
+                        normalized.update({"err": _render_float(point["err"]), "err_raw": cell_text(point["err"]), "error_label": error_label, "error_label_evidence": meaning, "error_evidence": ev})
+                        evidence_rows.append(make_evidence(f"{ev['reading']} error {error_label}={point['err']} for {name}", ev, "error_value", point_id))
+                if point.get("n") is not None:
+                    n_ev = resolve_evidence(point.get("n_evidence") or item.get("n_evidence"), bundle)
+                    if not _is_number(point.get("n")) or not n_ev.get("valid") or not re.search(rf"(?i)\bn\s*=\s*{re.escape(str(point['n']))}(?!(?:\d|\.\d))", str(n_ev.get("quote") or "")):
+                        issues.append({"field": f"{field}.n", "reason": "observed n requires n_evidence with an exact 'n = <value>' statement; n omitted"})
+                    else:
+                        normalized.update({"n": point["n"], "n_evidence": n_ev})
+                        evidence_rows.append(make_evidence(f"sample size n={point['n']} for {name}", n_ev, "sample_size", point_id))
+                rows.append(normalized)
+                continue
             table, record = _find_record(ev, bundle)
             y_column = ev.get("column") or ev.get("field") or point.get("column") or name
             if table is None or record is None or not y_column:
@@ -610,6 +655,13 @@ def normalize_graph(raw: dict[str, Any], bundle: dict[str, Any]) -> tuple[dict[s
         issues.append({"field": "graph.series", "reason": "chart has no source-valid data series"})
     if len(graph["panels"]) > 4:
         uncertainty.append("More than four panels are rendered in a multi-row grid; inspect readability at the requested output size.")
+    visual_count = sum(point.get("reading") == "native_visual" for panel in graph["panels"] for item in panel.get("series", []) for point in item.get("rows", []))
+    text_count = sum(point.get("reading") == "native_text" for panel in graph["panels"] for item in panel.get("series", []) for point in item.get("rows", []))
+    if visual_count:
+        graph["metadata"]["native_visual_observations"] = visual_count
+        uncertainty.append(f"{visual_count} plotted values were read visually by the native agent from source-located figure regions; they are estimates, not machine-verified table cells, and require source-image review before complete status.")
+    if text_count:
+        graph["metadata"]["native_text_observations"] = text_count
     first = graph["panels"][0] if graph["panels"] else {"series": [], "axes": {}, "annotations": [], "chart_type": "bar"}
     graph.update({"series": first["series"], "axes": first["axes"], "annotations": first["annotations"], "chart_type": first["chart_type"]})
     if graph["metadata"]["extraction"] == "table_mapping":
@@ -834,6 +886,8 @@ def build_data_map(graph: dict[str, Any]) -> dict[str, Any]:
                     except (ValueError, TypeError):
                         value = point["y_raw"]
                 mark = {"mark": point["id"], "svg_id": f"cell-{point['id']}" if chart_type == "heatmap" else f"point-{point['id']}" if chart_type in ("line", "scatter") else f"bar-{point['id']}", "panel": panel["id"], "series": series["name"], "table": ev.get("table"), "column": ev.get("column"), "x_column": ev.get("x_column"), "row": ev.get("row"), "source_rows": ev.get("rows", [ev.get("row")]), "x": point["x_raw"], "y": value, "value": value, "value_text": point["y_raw"], "quote": ev.get("quote"), "derived": bool(point.get("derived"))}
+                if point.get("reading"):
+                    mark.update({"reading": point["reading"], "source": ev.get("source"), "page": ev.get("page"), "region": ev.get("region"), "source_rows": [], "locator_only": bool(ev.get("locator_only"))})
                 if point.get("x_from_header"):
                     mark["x_from_header"] = True
                 if point.get("derived"):
@@ -845,12 +899,18 @@ def build_data_map(graph: dict[str, Any]) -> dict[str, Any]:
                         mark["derivation"] = {**(mark.get("derivation") or {}), "error_method": label, "error_formula": "sample_stdev(y_i)" if label == "SD" else "sample_stdev(y_i)/sqrt(n)"}
                 if point.get("n") is not None:
                     mark.update({"n": point.get("n"), "n_column": point.get("n_column")})
+                    if point.get("n_evidence"):
+                        mark["n_evidence"] = point["n_evidence"]
                 marks.append(mark)
     for mark in marks:
+        if mark.get("reading"):
+            key = f"{mark.get('source')}|page={mark.get('page')}|region={mark.get('region')}|{mark.get('column')}"
+            reverse.setdefault(key, []).append(mark["mark"])
+            continue
         rows = mark.get("source_rows") if isinstance(mark.get("source_rows"), list) else [mark.get("row")]
         for row in rows:
             if row is None:
                 continue
             key = f"{mark.get('table')}|{row}|{mark.get('column')}"
             reverse.setdefault(key, []).append(mark["mark"])
-    return {"case_id": graph.get("case_id"), "mapping_version": "source-cell-v1", "marks": marks, "reverse_index": [{"table_row_column": key, "marks": value} for key, value in sorted(reverse.items())], "summary": {"rendered_marks": len(marks), "direct_marks": sum(not mark["derived"] for mark in marks), "derived_marks": sum(mark["derived"] for mark in marks), "source_cells_reverse_mapped": len(reverse), "coverage": 1.0 if marks else 0.0}}
+    return {"case_id": graph.get("case_id"), "mapping_version": "source-cell-and-observation-v2", "marks": marks, "reverse_index": [{"table_row_column": key, "source_locator": key, "marks": value} for key, value in sorted(reverse.items())], "summary": {"rendered_marks": len(marks), "direct_marks": sum(not mark["derived"] for mark in marks), "derived_marks": sum(mark["derived"] for mark in marks), "native_text_observations": sum(mark.get("reading") == "native_text" for mark in marks), "native_visual_observations": sum(mark.get("reading") == "native_visual" for mark in marks), "source_cells_reverse_mapped": len(reverse), "coverage": 1.0 if marks else 0.0}}
