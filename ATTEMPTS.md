@@ -32,6 +32,15 @@ The user authorized exactly three scored submissions. Every submission follows: 
 - Significance brackets can be transcribed automatically only from a verbatim p-expression whose source line names both plotted targets; duplicate citations collapse and ambiguous lines still block completion.
 - Local evidence: 27/27 synthetic scenarios, including compact-series Schema validation, scaffold round trip, real-PDF table recovery, the deterministic/heuristic boundary and a significance negative control.
 
+## Attempt 3 (submitted, awaiting score)
+
+- Attempt ID: **153202**; job 123445; platform state at submission: `queued`. This is the third and final authorized scored submission.
+- Bundle SHA-256: `e06bcbd64f2b7650c4e027b44b248093fe1c3b8be89088267f3f9faf339e155f` (875,430 bytes, 89 entries, 25 output files).
+- Trace: 18/18 conversation-record events accepted; dry-run succeeded. Immediately before submission, the platform attempt list contained exactly 152671 and 153028.
+- GitHub update preceded submission: 25 files byte-verified, main commit `cae644fb5392175eef6b369b4ae283a9dbd2e9de`; anonymous repository API/page returned 200 and all 11 changed files anonymously matched local bytes.
+- Final local evidence: 31/31 synthetic scenarios and a clean-install rehearsal of five key paths. Automatic, scaffold-reviewed, native-text and ID-less-edit cases completed; native-visual delivered full artifacts with explicit estimate uncertainty and no verification failures.
+- The final score and returned comments will be appended when available. No further scored attempt will be created.
+
 ## Third candidate (changes made after attempt 2)
 
 - Native observations cover sources without machine-readable tables. `reading=native_text` requires a source quote containing both x and y verbatim and can pass full verification. `reading=native_visual` requires source/page/region, supports separately sourced error meaning and exact caption n, and always retains an estimate uncertainty and non-complete status.
