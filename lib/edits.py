@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-from .evidence import label_supported, make_evidence, resolve_evidence
+from .evidence import label_supported, make_evidence, normalize_text, resolve_evidence
 from .svg import evidence_desc
 
 
@@ -27,6 +27,26 @@ def _find(root: ET.Element, target: str) -> ET.Element | None:
     if len(matches) > 1:
         raise ValueError(f"target id {wanted!r} is duplicated in the source SVG")
     return matches[0] if matches else None
+
+
+def _find_operation_target(root: ET.Element, operation: dict[str, Any]) -> tuple[ET.Element | None, str]:
+    target = str(operation.get("target") or operation.get("id") or "")
+    if target:
+        return _find(root, target), target.lstrip("#")
+    wanted = operation.get("target_text") if operation.get("target_text") is not None else operation.get("current_text")
+    if wanted is None:
+        return None, ""
+    matches = [element for element in root.iter() if _local(element.tag) == "text" and normalize_text(_element_text(element)) == normalize_text(wanted)]
+    if len(matches) != 1:
+        raise ValueError(f"target_text {wanted!r} matches {len(matches)} SVG text elements; a unique ID or exact unique current text is required")
+    element = matches[0]
+    if not element.attrib.get("id"):
+        used = {item.attrib.get("id") for item in root.iter() if item.attrib.get("id")}
+        index = 1
+        while f"edit-target-{index}" in used:
+            index += 1
+        element.attrib["id"] = f"edit-target-{index}"
+    return element, element.attrib["id"]
 
 
 def _set_text(element: ET.Element, value: str) -> None:
@@ -94,7 +114,7 @@ def apply_source_edit(graph: dict[str, Any], bundle: dict[str, Any], out: str | 
     before_layers = {element.attrib["id"] for element in root.iter() if _local(element.tag) == "g" and element.attrib.get("id")}
     deleted_ids: set[str] = set()
     applied_ids: set[str] = set()
-    allowed_attributes = {"fill", "stroke", "stroke-width", "opacity", "fill-opacity", "font-size", "font-family", "font-style", "class", "rx", "ry"}
+    allowed_attributes = {"fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "opacity", "fill-opacity", "font-size", "font-family", "font-style", "font-weight", "class", "rx", "ry"}
 
     for index, operation in enumerate(operations, 1):
         if not isinstance(operation, dict):
@@ -103,7 +123,7 @@ def apply_source_edit(graph: dict[str, Any], bundle: dict[str, Any], out: str | 
         op = str(operation.get("op") or operation.get("type") or "").casefold()
         target_id = str(operation.get("target") or operation.get("id") or "")
         try:
-            target = _find(working, target_id)
+            target, target_id = _find_operation_target(working, operation)
         except ValueError as exc:
             issues.append({"field": f"graph.operations[{index}].target", "reason": str(exc)})
             continue
