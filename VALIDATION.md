@@ -4,7 +4,7 @@ This record concerns only synthetic development fixtures and the documented inte
 
 ## Final pre-release matrix
 
-All 27 end-to-end scenarios passed for the second candidate (the first candidate passed 22/22; five scenarios were added or strengthened for the new input paths, status boundary and significance guard):
+All 31 end-to-end scenarios passed for the third candidate (22 passed for candidate 1 and 27 for candidate 2; this candidate adds native observations and ID-less SVG editing):
 
 1. Reviewed example completed with real SVG/PDF/PNG and all six applicable annotation checks.
 2. The automatic baseline now completes the fully sourced example: SD error bars, n and one verbatim `p = 0.01` bracket, with duplicate citations of the same bracket collapsed.
@@ -32,13 +32,17 @@ All 27 end-to-end scenarios passed for the second candidate (the first candidate
 24. A real PDF containing an aligned text table was recovered with original line quotes and plotted; blank lines inserted by `pdftotext -layout` no longer split the table.
 25. Status boundary: an unambiguous single-table, task-specified mapping completed without a supplied graph, while a two-table ambiguous case stayed `incomplete` with a recorded heuristic-mapping reason.
 26. Significance negative control: a source p-value line naming only one plotted target produced no bracket and kept the case `incomplete` rather than fabricating a comparison.
-27. The mechanical package check passed all file, size, encoding, frontmatter, symlink, and GitHub-link rules.
+27. Native-text observations without a table completed after independent verbatim x/y checks and received source-locator reverse mappings.
+28. Native-visual observations produced real SVG/PDF/PNG with sourced SD and exact caption n, passed locator/geometry/export checks, and correctly remained `incomplete` with an explicit estimate uncertainty.
+29. Native observation negative controls rejected a y value absent from the quoted text and a visual reading without a region locator; neither produced a data mark.
+30. ID-less SVG editing resolved exact unique `target_text`, assigned an ID only to the edited element, preserved unrelated content, and rejected an ambiguous duplicated target before editing.
+31. The mechanical package check passed all file, size, encoding, frontmatter, symlink, and GitHub-link rules.
 
 ## Render and visual inspection
 
 The local export chain used LibreOffice for SVG→PDF and pdftoppm for 200 dpi PDF→PNG. CairoSVG, rsvg-convert, and PyMuPDF remain conditional fallbacks whose availability is recorded by `probe.json` rather than assumed.
 
-Actual PNGs for the reviewed bar chart, multi-panel chart, heatmap, raw-observation boxplots, source edit, and Chinese chart were inspected. This review exposed and led to fixes for single-series legend clipping, colorbar-title bounds, excessive bar/box widths, and point-marker extents at axis limits. The final verifier therefore includes text-canvas bounds and mark-bound checks in addition to source correctness.
+Actual PNGs for the reviewed bar chart, multi-panel chart, heatmap, raw-observation boxplots, source edit, and Chinese chart were inspected. This review exposed and led to fixes for single-series legend clipping, colorbar-title bounds, excessive bar/box widths, and point-marker extents at axis limits. The final verifier therefore includes text-canvas bounds and mark-bound checks in addition to source correctness. The third candidate's native-text bar chart, native-visual bar chart with SD/n, and ID-less SVG edit were also rendered and visually inspected; labels, error bars, sample-size captions, title replacement and recoloring were readable.
 
 ## Reproduce the packaged minimum
 
