@@ -17,13 +17,15 @@ The first invocation reads actual materials and produces an early result and a c
 - Inline row objects, arrays, delimited text, and Markdown tables.
 - Local CSV, TSV, JSON, XLSX/XLSM, and text materials; legacy XLS is attempted through the available pandas reader.
 - Original PDF text with page locators through `pdftotext` or pypdf; conservatively aligned text tables (two-plus-space columns) are recovered with original line quotes. Visual/OCR review remains with the native Agent when extraction is insufficient.
-- Existing editable SVG for targeted source-preserving edits. Raster images are registered but never interpreted from filenames.
+- Existing editable SVG for targeted source-preserving edits, using either element IDs or exact unique `target_text` when the source has no IDs. Raster images are registered but never interpreted from filenames; native visual readings require explicit source/page/region locators.
 
 Every file/source receives a SHA-256, stable source ID, origin, and available version information. Table records preserve source row numbers and exact row quotes. Undeclared local attachments in the case directory are also discovered, excluding `case.json` and `task.md` as data sources.
 
 ## Reviewed graph and statistics
 
 `graph.json` accepts a top-level `series` list or a `panels` list. For the common table-to-chart case, a compact series needs only `{name,table,x_column,column}`; optional `error_column`, `n_column`, `error_label` and `error_evidence` are carried through expansion. The engine expands every observation into an exact `{table,column,x_column,row}` locator and verifies the value against the original row quote. Explicit point rows remain available for filtered or irregular mappings. Matrix heatmaps may use a column header as x with `x_from_header=true`; a whole matrix row can likewise be declared compactly with `{table,row,x_from_header:true}`.
+
+When no table exists, explicit points support two distinct native-observation modes. `reading=native_text` requires a resolvable source quote containing the x label and numeric y verbatim; error values must also be verbatim, and n requires an exact sourced `n = ...` statement. `reading=native_visual` requires a PDF/image source, page and panel/region locator; it preserves the reading as an estimate, emits real chart artifacts and source-locator reverse mappings, but always retains uncertainty and cannot be marked `complete`. Unverifiable values and ambiguous locators are rejected.
 
 Raw repeated observations can be rendered as boxplots. The derived record specifies type-7 linear quantiles, Tukey 1.5×IQR fences, extreme-inlier whiskers, outliers, source rows, and n. Alternatively, five precomputed box statistics must each be bound to exact source columns.
 
@@ -38,7 +40,7 @@ Significance labels require an exact source quote, exact numbers, and exactly tw
 | `figure.svg` | Layered editable vector source with text elements, stable IDs, and per-mark source descriptions |
 | `figure.pdf`, `figure.png` | Real exports; PNG defaults to RGB 200 dpi and honors explicit DPI/color/format constraints |
 | `graph.json`, `series.json` | Reviewed intermediate representation and normalized panel/series values |
-| `data_map.json` | Mark → table/column/row/value mapping, derivation records, and source-cell → mark reverse index |
+| `data_map.json` | Mark → source-cell or native-observation mapping, derivation records, and source-locator → mark reverse index |
 | `annotation_check.json` | Six checks for axes/units, scale/magnitude, legends, errors, significance, and sample sizes |
 | `evidence.json` | Element-level source claims and verbatim locators |
 | `materials.json`, `brief.json` | Parsed original materials, source hashes, task constraints, and requested export settings |
