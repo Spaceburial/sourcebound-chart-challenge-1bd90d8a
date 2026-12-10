@@ -493,8 +493,8 @@ def load_case(case_path: str | Path) -> dict[str, Any]:
         add_file(candidate)
     if str(task).strip():
         register_text(str(task), "task", "task.md", str(task_path) if task_path.is_file() else "case-instruction", kind="instruction")
-    if not tables and not any(source["kind"] in ("pdf", "svg") for source in sources) and not any(key in case for key in ("graph", "graph_json", "figure_spec", "series", "panels")):
-        missing.append({"field": "materials", "reason": "No readable source table, PDF, editable SVG, or structured chart input found"})
+    if not tables and not any(source["kind"] != "instruction" for source in sources) and not any(key in case for key in ("graph", "graph_json", "figure_spec", "series", "panels")):
+        missing.append({"field": "materials", "reason": "No readable source table, text, PDF, editable SVG, image, or structured chart input found"})
     parse_status = "failed" if not case else "partial" if any(item["field"].startswith("material:") for item in missing) else "ok"
     return {"case": case, "case_path": str(path), "case_dir": str(case_dir), "case_id": str(case_id), "task": str(task), "contract": contract, "contract_fields": contract_fields(contract), "sources": sources, "segments": segments, "tables": tables, "missing_information": missing, "parse": {"status": parse_status, "notes": notes}}
 
