@@ -52,9 +52,6 @@ def resolve_evidence(evidence: Any, bundle: dict[str, Any]) -> dict[str, Any]:
     quote = str(ev.get("quote") or "")
     result = dict(ev)
     result.update({"exact": False, "normalized": False, "valid": False})
-    if not quote.strip():
-        result["reason"] = "empty quote"
-        return result
     candidates = bundle.get("sources", [])
     if ev.get("source"):
         candidates = [source for source in candidates if _source_matches(source, str(ev["source"]))]
@@ -64,6 +61,19 @@ def resolve_evidence(evidence: Any, bundle: dict[str, Any]) -> dict[str, Any]:
             return result
     if not candidates:
         result["reason"] = "evidence source not found in parsed materials"
+        return result
+    if normalize_text(ev.get("reading")) in ("native_visual", "visual"):
+        source = candidates[0]
+        if ev.get("page") is None or not str(ev.get("region") or "").strip():
+            result["reason"] = "native visual reading requires an explicit source page and panel/region locator"
+            return result
+        if source.get("kind") not in ("pdf", "png", "jpg", "jpeg", "tif", "tiff", "svg"):
+            result["reason"] = f"native visual reading requires a paginated or image source, not {source.get('kind')!r}"
+            return result
+        result.update({"valid": True, "locator_only": True, "source": source["id"], "page": ev.get("page")})
+        return result
+    if not quote.strip():
+        result["reason"] = "empty quote"
         return result
     wanted_page = ev.get("page")
     exact_hits = []
