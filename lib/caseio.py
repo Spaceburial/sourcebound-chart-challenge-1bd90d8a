@@ -203,6 +203,46 @@ def _markdown_tables(text: str, source_id: str) -> list[dict[str, Any]]:
     return tables
 
 
+def _aligned_text_tables(text: str, source_id: str) -> list[dict[str, Any]]:
+    """Conservatively recover tables laid out with two or more spaces (pdftotext -layout)."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    groups: list[list[tuple[int, list[str]]]] = []
+    current: list[tuple[int, list[str]]] = []
+    for line_number, line in enumerate(lines, 1):
+        if not line.strip():
+            continue  # pdftotext -layout commonly inserts blank lines between table rows
+        cells = [cell.strip() for cell in re.split(r"(?:\t| {2,})", line.strip())]
+        if len(cells) >= 2 and all(cell for cell in cells):
+            if current and len(cells) != len(current[-1][1]):
+                if len(current) >= 2:
+                    groups.append(current)
+                current = []
+            current.append((line_number, cells))
+        else:
+            if len(current) >= 2:
+                groups.append(current)
+            current = []
+    if len(current) >= 2:
+        groups.append(current)
+    tables = []
+    for group in groups[:20]:
+        header_line, headers = group[0]
+        data = group[1:]
+        if len(set(headers)) != len(headers) or not any(re.search(r"[A-Za-z\u4e00-\u9fff]", header) for header in headers):
+            continue
+        numeric_rows = [cells for _, cells in data if any(re.fullmatch(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", cell) for cell in cells)]
+        if not numeric_rows:
+            continue
+        table = _table_from_rows([headers] + [cells for _, cells in data], f"{source_id}_aligned_{len(tables) + 1}", row_offset=header_line)
+        if table:
+            for record, (line_number, _) in zip(table["records"], data):
+                record["row"] = line_number
+                record["quote"] = lines[line_number - 1]
+            table["text"] = "\n".join(lines[header_line - 1:data[-1][0]])
+            tables.append(table)
+    return tables
+
+
 def _pdf_pages(path: Path) -> tuple[list[str], str | None]:
     try:
         proc = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, timeout=90, check=False)
@@ -344,6 +384,9 @@ def load_case(case_path: str | Path) -> dict[str, Any]:
             sources[-1]["extraction_method"] = method
             if not pages or not any(page.strip() for page in pages):
                 missing.append({"field": f"material:{file_path.name}", "reason": method or "PDF has no extractable text; native visual review/OCR is required"})
+            elif not tables:
+                for table in _aligned_text_tables("\n".join(pages), sid):
+                    register_table(table, f"{file_path.name}#aligned{len(tables) + 1}", resolved, version or digest[:16])
         elif suffix in (".txt", ".md"):
             text = raw.decode("utf-8-sig", errors="replace")
             register_text(text, sid, file_path.name, resolved, version)
@@ -355,6 +398,9 @@ def load_case(case_path: str | Path) -> dict[str, Any]:
                 table = _table_from_delimited(text, sid, ".tsv" if "\t" in text else ".csv")
                 if table:
                     register_table(table, file_path.name, resolved, version or digest[:16])
+                else:
+                    for aligned in _aligned_text_tables(text, sid):
+                        register_table(aligned, f"{file_path.name}#aligned{len(tables) + 1}", resolved, version or digest[:16])
         else:
             kind = "svg" if suffix == ".svg" else suffix.lstrip(".") or "binary"
             register_text("", sid, file_path.name, resolved, version, kind)
