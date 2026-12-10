@@ -13,6 +13,14 @@ The user authorized exactly three scored submissions. Every submission follows: 
 - Submission incident and resolution: the first upload failed with `Invalid character in header content ["Authorization"]` because the provided token line ended with a carriage return. The CLI had already created record 152671, so the same bundle was re-uploaded to that same record after stripping CR/LF; no second attempt was created.
 - Diagnostics limit: `playground attempt logs` is restricted to the challenge owner/collaborators, so no per-case breakdown, execLog or probe.json was retrievable. `generated_skill.status=unavailable (not_authorized)`, which is expected below the 90-point skill-generation threshold.
 
+## Attempt 2 (submitted, awaiting score)
+
+- Attempt ID: **153028**; job 123271; platform state at submission: `queued`.
+- Bundle SHA-256: `13714fe86e3c6210052ad2eb7b9f52b4aa3a4b38c60e8abf68cda80ebf347e62` (831,048 bytes, 89 entries, 25 output files including `scaffold.py`).
+- Trace: 19/19 conversation-record events accepted by `playground trace validate`; dry-run completed before the formal call.
+- GitHub update preceded submission: 25 files byte-verified, main commit `20fa134a2e3e99297d27d5f0a81226f381c044bd`; anonymous repository API/page returned 200 and anonymously fetched `SKILL.md`, `scaffold.py`, `ATTEMPTS.md` matched local bytes. `raw.githubusercontent.com` was unreachable from this network, so anonymous verification used the Contents API.
+- Score, comments and any retrievable runtime diagnostics will be appended when the platform returns them. One scored opportunity remains after this attempt.
+
 ## Second candidate (changes made after attempt 1)
 
 - Compact series declaration: `{name,table,x_column,column,error_column,n_column}` expands into exact per-cell evidence, so the runtime Agent no longer hand-writes one evidence object per observation. Explicit rows and aggregations are unchanged.
