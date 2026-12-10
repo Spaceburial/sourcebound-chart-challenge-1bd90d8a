@@ -239,6 +239,97 @@ def _normalize_aggregation(item: dict[str, Any], series_index: int, bundle: dict
     return points, table, issues, evidence_rows
 
 
+def expand_compact_series(item: dict[str, Any], bundle: dict[str, Any]) -> dict[str, Any]:
+    """Expand ``{table, x_column, column}`` shorthand into fully evidenced point rows.
+
+    The runtime agent can therefore declare a whole series with three field names
+    instead of hand-writing one evidence object per observation. Expansion is purely
+    mechanical: every value still has to match its source cell verbatim downstream.
+    """
+    if item.get("rows") or item.get("points") or item.get("data") or item.get("aggregation") or item.get("aggregate"):
+        return item
+    reference = item.get("table") or item.get("source")
+    table = _find_table(reference, bundle) if reference else None
+    if table is None:
+        return item
+    filters = item.get("filter") if isinstance(item.get("filter"), dict) else {}
+    records = [record for record in table.get("records", []) if all(column in record.get("values", {}) and _same_value(record["values"].get(column), expected) for column, expected in filters.items())]
+    rows: list[dict[str, Any]] = []
+    if item.get("x_from_header"):
+        selected = records
+        if item.get("row") is not None:
+            selected = [record for record in records if str(record.get("row")) == str(item.get("row"))]
+        for record in selected:
+            for column in table.get("columns", []):
+                value = _cell(record, column)
+                if not _is_number(value):
+                    continue
+                point: dict[str, Any] = {"x": column, "x_from_header": True, "y": value, "evidence": _record_evidence(table, record, column) | {"x_from_header": True}}
+                rows.append(point)
+        return {**item, "rows": rows}
+    y_column = item.get("column") or item.get("y_column") or item.get("y")
+    if isinstance(y_column, list):
+        return item
+    if not y_column or y_column not in table.get("columns", []):
+        return item
+    x_column = item.get("x_column") or item.get("x")
+    if not isinstance(x_column, str) or x_column not in table.get("columns", []):
+        other = [column for column in table.get("columns", []) if column != y_column]
+        x_column = next((column for column in other if any(not _is_number(_cell(record, column)) and cell_text(_cell(record, column)).strip() for record in records)), None)
+        x_column = x_column or (other[0] if other else None)
+    if not x_column:
+        return item
+    error_column = item.get("error_column")
+    n_column = item.get("n_column")
+    for record in records:
+        value = _cell(record, y_column)
+        if not _is_number(value):
+            continue
+        point = {"x": _cell(record, x_column), "y": value, "evidence": _record_evidence(table, record, str(y_column), str(x_column))}
+        if error_column and _is_number(_cell(record, error_column)):
+            point["err"] = _cell(record, error_column)
+            point["error_column"] = error_column
+        if n_column and _is_number(_cell(record, n_column)):
+            point["n"] = _cell(record, n_column)
+            point["n_column"] = n_column
+        rows.append(point)
+    return {**item, "name": item.get("name") or item.get("label") or str(y_column), "rows": rows}
+
+
+def expand_graph_shorthand(raw: dict[str, Any], bundle: dict[str, Any]) -> dict[str, Any]:
+    """Accept ``{table, x, y:[...]}`` at graph or panel level and emit compact series."""
+    if not isinstance(raw, dict) or raw.get("kind") in ("edit", "source_edit"):
+        return raw
+    panels = raw.get("panels") if isinstance(raw.get("panels"), list) and raw.get("panels") else None
+    if panels:
+        return {**raw, "panels": [expand_graph_shorthand({**panel, "kind": "chart"}, bundle) for panel in panels if isinstance(panel, dict)]}
+    series = raw.get("series")
+    if isinstance(series, list) and series:
+        return {**raw, "series": [expand_compact_series(item, bundle) if isinstance(item, dict) else item for item in series]}
+    y_columns = raw.get("y") if isinstance(raw.get("y"), list) else raw.get("columns") if isinstance(raw.get("columns"), list) else [raw.get("y") or raw.get("column") or raw.get("y_column")]
+    y_columns = [column for column in y_columns if isinstance(column, str)]
+    table = _find_table(raw.get("table") or raw.get("source"), bundle) if (raw.get("table") or raw.get("source")) else None
+    if table is None or not y_columns:
+        return raw
+    series = []
+    for column in y_columns:
+        item: dict[str, Any] = {"name": column, "table": table["id"], "x_column": raw.get("x") or raw.get("x_column"), "column": column, "chart_type": raw.get("chart_type") or raw.get("type")}
+        for key in ("error_column", "n_column", "error_label", "error_evidence", "filter"):
+            value = raw.get(key)
+            if isinstance(value, dict) and key in ("error_column", "n_column"):
+                value = value.get(column)
+            if key in ("filter", "error_evidence"):
+                if isinstance(value, dict):
+                    item[key] = value
+            elif value is not None and not isinstance(value, dict):
+                item[key] = value
+        if raw.get("aggregation") or raw.get("aggregate"):
+            item.pop("column", None)
+            item["aggregation"] = {**(raw.get("aggregation") or raw.get("aggregate") or {}), "table": table["id"], "x_column": raw.get("x") or raw.get("x_column"), "column": column}
+        series.append(expand_compact_series(item, bundle))
+    return {key: value for key, value in {**raw, "series": series}.items() if key not in ("y", "column", "y_column", "columns")}
+
+
 def _normalize_series(item: dict[str, Any], series_index: int, panel_id: str, chart_type: str, bundle: dict[str, Any], used_series_ids: set[str], used_point_ids: set[str]) -> tuple[dict[str, Any] | None, list[dict[str, str]], list[dict[str, Any]]]:
     prefix = f"graph.panels.{panel_id}.series[{series_index}]"
     issues: list[dict[str, str]] = []
@@ -491,6 +582,11 @@ def normalize_graph(raw: dict[str, Any], bundle: dict[str, Any]) -> tuple[dict[s
             if not isinstance(item, dict):
                 issues.append({"field": f"graph.panels.{panel_id}.series[{series_index}]", "reason": "series is not an object; removed"})
                 continue
+            try:
+                item = expand_compact_series(item, bundle)
+            except Exception as exc:
+                issues.append({"field": f"graph.panels.{panel_id}.series[{series_index}]", "reason": f"compact series expansion failed: {type(exc).__name__}: {exc}"})
+                continue
             normalized, series_issues, series_evidence = _normalize_series(item, series_index, panel_id, chart_type, bundle, used_series_ids, used_point_ids)
             issues.extend(series_issues)
             evidence_rows.extend(series_evidence)
@@ -517,7 +613,14 @@ def normalize_graph(raw: dict[str, Any], bundle: dict[str, Any]) -> tuple[dict[s
     first = graph["panels"][0] if graph["panels"] else {"series": [], "axes": {}, "annotations": [], "chart_type": "bar"}
     graph.update({"series": first["series"], "axes": first["axes"], "annotations": first["annotations"], "chart_type": first["chart_type"]})
     if graph["metadata"]["extraction"] == "table_mapping":
-        uncertainty.append("Automatic table mapping is a deterministic fallback; native scientific review is required before treating it as a final figure.")
+        graph["metadata"]["mapping_confidence"] = raw.get("mapping_confidence", "heuristic")
+        if raw.get("mapping_basis"):
+            graph["metadata"]["mapping_basis"] = list(raw["mapping_basis"])
+        if raw.get("mapping_confidence") == "deterministic":
+            graph["metadata"]["native_review"] = "recommended but not blocking: single-table, task-specified mapping with every mark verified against source cells"
+        else:
+            graph["metadata"]["native_review"] = "required before complete status"
+            uncertainty.append("Automatic table mapping required heuristic choices (table/column selection or ungenerated requested annotations); native scientific review is required before treating this as a final figure.")
     return graph, issues, uncertainty, evidence_rows
 
 
@@ -533,6 +636,36 @@ def _companion(column: str, candidates: list[str], tokens: tuple[str, ...]) -> s
         if candidate != column and base in normalized and any(token in normalized for token in tokens):
             matches.append(candidate)
     return matches[0] if len(matches) == 1 else None
+
+
+def _auto_significance(bundle: dict[str, Any], series: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Extract a significance bracket only from a verbatim source p-value sentence.
+
+    Both targets must be labels that are actually plotted, and the p-expression must
+    occur verbatim in the cited line. Anything ambiguous is left for native review.
+    """
+    labels = list(dict.fromkeys(str(point.get("x")) for item in series for point in item.get("rows", []) if point.get("x") is not None))
+    p_expression = re.compile(r"(?i)\bp\s*(?:<=|>=|≤|≥|=|<|>)\s*(?:\d+(?:\.\d+)?|\.\d+)(?:\s*(?:[eE][-+]?\d+|×\s*10[-−]\d+))?")
+    annotations = []
+    seen: set[tuple[str, tuple[str, ...]]] = set()
+    for source in bundle.get("sources", []):
+        if source.get("kind") in ("instruction", "table"):
+            continue
+        for page in source.get("pages", []):
+            for line in str(page.get("text") or "").splitlines():
+                quote = line.strip()
+                match = p_expression.search(quote)
+                if not match:
+                    continue
+                targets = [label for label in labels if label.casefold() in quote.casefold()]
+                if len(targets) != 2:
+                    continue
+                key = (normalize_text(match.group(0)), tuple(sorted(normalize_text(target) for target in targets)))
+                if key in seen:
+                    continue
+                seen.add(key)
+                annotations.append({"type": "significance", "text": match.group(0).strip(), "targets": targets, "evidence": {"source": source["id"], "page": page.get("page", 1), "quote": quote}})
+    return annotations
 
 
 def auto_chart(bundle: dict[str, Any]) -> dict[str, Any]:
@@ -613,7 +746,29 @@ def auto_chart(bundle: dict[str, Any]) -> dict[str, Any]:
                     item["error_label"] = match.group(1).upper() if match else ""
                     item["error_evidence"] = _header_evidence(table, bundle, error_column)
                 series.append(item)
-    return {"kind": "chart", "title": "Source-bound data chart", "chart_type": chart_type or "bar", "series": series, "axes": {"x": {"label": x_column, "evidence": _header_evidence(table, bundle, x_column)}, "y": {"label": y_columns[0] if len(y_columns) == 1 else "Value", "evidence": _header_evidence(table, bundle, y_columns[0])}}, "extraction": "table_mapping", "extraction_issues": issues}
+    basis: list[str] = []
+    if len(candidates) == 1:
+        basis.append("exactly one machine-readable candidate table")
+    else:
+        basis.append(f"{len(candidates)} candidate tables; the largest was selected deterministically but the choice needs review")
+    named_columns = all(str(column).casefold() in task for column in [x_column, *y_columns] if column)
+    if chart_type:
+        basis.append("chart type explicitly named in the task")
+    elif named_columns:
+        basis.append("every plotted column name appears verbatim in the task")
+    else:
+        basis.append("chart type and/or plotted columns were inferred rather than stated in the task")
+    wants_significance = any(term in task for term in ("significance", "significant", "p-value", "p value", "p =", "p<", "p <", "显著"))
+    annotations = _auto_significance(bundle, series) if wants_significance else []
+    if wants_significance:
+        if annotations:
+            basis.append(f"{len(annotations)} significance bracket(s) were transcribed verbatim from source lines naming both plotted targets")
+        else:
+            basis.append("the task requests significance/label content but no unambiguous source p-value line with both plotted targets was found; native review is required")
+    deterministic = len(candidates) == 1 and bool(chart_type or named_columns) and not issues and (not wants_significance or bool(annotations))
+    if issues:
+        basis.append(f"{len(issues)} source cells could not be plotted without imputation")
+    return {"kind": "chart", "title": "Source-bound data chart", "chart_type": chart_type or "bar", "series": series, "annotations": annotations, "axes": {"x": {"label": x_column, "evidence": _header_evidence(table, bundle, x_column)}, "y": {"label": y_columns[0] if len(y_columns) == 1 else "Value", "evidence": _header_evidence(table, bundle, y_columns[0])}}, "extraction": "table_mapping", "mapping_confidence": "deterministic" if deterministic else "heuristic", "mapping_basis": basis, "extraction_issues": issues}
 
 
 def raw_graph_from_case(bundle: dict[str, Any]) -> dict[str, Any] | None:
@@ -644,6 +799,11 @@ def build_graph(bundle: dict[str, Any], supplied: dict[str, Any] | None = None) 
         graph = {"case_id": bundle["case_id"], "kind": "edit", "title": str(raw.get("title") or "Source-preserving chart edit"), "width": width, "height": height, "source_svg": raw.get("source_svg") or raw.get("editable_source"), "operations": raw.get("operations") or [], "panels": [], "series": [], "axes": {}, "annotations": [], "export": raw.get("export") or {}}
         return graph, [], [], []
     raw = raw or auto_chart(bundle)
+    try:
+        raw = expand_graph_shorthand(raw, bundle)
+    except Exception as exc:  # defensive: shorthand is a convenience, never a hard failure
+        if isinstance(raw, dict):
+            raw = {**raw, "extraction_issues": list(raw.get("extraction_issues") or []) + [{"field": "graph.shorthand", "reason": f"compact series expansion failed: {type(exc).__name__}: {exc}"}]}
     return normalize_graph(raw, bundle)
 
 
