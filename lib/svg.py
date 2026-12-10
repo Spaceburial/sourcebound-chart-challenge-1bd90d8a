@@ -22,7 +22,7 @@ def xid(value: Any) -> str:
 def evidence_desc(evidence: dict[str, Any]) -> str:
     if not evidence:
         return "No direct source locator; see data_map.json derivation and missing_information."
-    fields = [f"source={evidence.get('source', evidence.get('table', ''))}", f"table={evidence.get('table', '')}", f"row={evidence.get('row', evidence.get('rows', ''))}", f"column={evidence.get('column', evidence.get('field', ''))}", f"page={evidence.get('page', '')}", f"quote={evidence.get('quote', '')}"]
+    fields = [f"source={evidence.get('source', evidence.get('table', ''))}", f"table={evidence.get('table', '')}", f"row={evidence.get('row', evidence.get('rows', ''))}", f"column={evidence.get('column', evidence.get('field', ''))}", f"page={evidence.get('page', '')}", f"region={evidence.get('region', '')}", f"reading={evidence.get('reading', '')}", f"quote={evidence.get('quote', '')}"]
     return "\n".join(field for field in fields if not field.endswith("="))
 
 
