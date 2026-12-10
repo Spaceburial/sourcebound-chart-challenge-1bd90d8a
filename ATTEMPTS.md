@@ -13,13 +13,15 @@ The user authorized exactly three scored submissions. Every submission follows: 
 - Submission incident and resolution: the first upload failed with `Invalid character in header content ["Authorization"]` because the provided token line ended with a carriage return. The CLI had already created record 152671, so the same bundle was re-uploaded to that same record after stripping CR/LF; no second attempt was created.
 - Diagnostics limit: `playground attempt logs` is restricted to the challenge owner/collaborators, so no per-case breakdown, execLog or probe.json was retrievable. `generated_skill.status=unavailable (not_authorized)`, which is expected below the 90-point skill-generation threshold.
 
-## Attempt 2 (submitted, awaiting score)
+## Attempt 2 (scored, final)
 
-- Attempt ID: **153028**; job 123271; platform state at submission: `queued`.
+- Attempt ID: **153028**; job 123271; status `scored`; outcome `partial`.
+- **Score: 76.6667 / 100** (`harbor_score`, `scoreIsFinal=true`, `harbor_replay_executed=1`, `trace_factor=1`), an increase of 5.3334 points over attempt 1.
+- Returned summary: "Received and graded in full. Solid — refine for a more complete and rigorous solution."
 - Bundle SHA-256: `13714fe86e3c6210052ad2eb7b9f52b4aa3a4b38c60e8abf68cda80ebf347e62` (831,048 bytes, 89 entries, 25 output files including `scaffold.py`).
 - Trace: 19/19 conversation-record events accepted by `playground trace validate`; dry-run completed before the formal call.
 - GitHub update preceded submission: 25 files byte-verified, main commit `20fa134a2e3e99297d27d5f0a81226f381c044bd`; anonymous repository API/page returned 200 and anonymously fetched `SKILL.md`, `scaffold.py`, `ATTEMPTS.md` matched local bytes. `raw.githubusercontent.com` was unreachable from this network, so anonymous verification used the Contents API.
-- Score, comments and any retrievable runtime diagnostics will be appended when the platform returns them. One scored opportunity remains after this attempt.
+- Diagnostics limit is unchanged: the platform exposes no per-case breakdown or execLog to this account. The third candidate therefore addresses specific remaining capability gaps rather than claiming confirmed hidden-case causes.
 
 ## Second candidate (changes made after attempt 1)
 
@@ -29,3 +31,11 @@ The user authorized exactly three scored submissions. Every submission follows: 
 - Status now reflects whether automatic mapping actually guessed: single-table, task-specified mappings with no dropped cells and no ungenerated requested annotations are `deterministic`; multi-table or inferred mappings stay `heuristic` and cannot be `complete` without native review.
 - Significance brackets can be transcribed automatically only from a verbatim p-expression whose source line names both plotted targets; duplicate citations collapse and ambiguous lines still block completion.
 - Local evidence: 27/27 synthetic scenarios, including compact-series Schema validation, scaffold round trip, real-PDF table recovery, the deterministic/heuristic boundary and a significance negative control.
+
+## Third candidate (changes made after attempt 2)
+
+- Native observations cover sources without machine-readable tables. `reading=native_text` requires a source quote containing both x and y verbatim and can pass full verification. `reading=native_visual` requires source/page/region, supports separately sourced error meaning and exact caption n, and always retains an estimate uncertainty and non-complete status.
+- Observation marks receive stable SVG IDs and source-locator reverse indices. Independent verification rechecks native-text x/y/error/n and visual source/page/region locators; invalid values or unlocated visual readings are rejected.
+- Source-preserving edits now accept an exact unique `target_text` when an original SVG has no IDs. Only the edited element receives a stable ID; ambiguous duplicate text is rejected. Safe style attributes also cover font weight and common stroke styling.
+- Generic “no readable table” blocking no longer discards usable text/image materials when a native observation graph is supplied.
+- Local evidence: 31/31 synthetic scenarios, adding native-text completion, visual-reading artifact delivery with honest uncertainty, two observation negative controls, and ID-less SVG editing with an ambiguity negative control. Actual PNGs for all three new paths were inspected.
