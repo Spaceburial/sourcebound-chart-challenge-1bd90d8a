@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .graph import GENERIC_AXES, _box_summary, _cell, _find_record, _find_table, _render_float, _same_value
+from .evidence import label_supported, numbers_supported, resolve_evidence
 from .svg import xid
 
 
@@ -72,7 +73,7 @@ def annotation_checks(graph: dict[str, Any], data_map: dict[str, Any], render_in
                     if not point.get("error_label") or not point.get("error_label_evidence", {}).get("valid") or mapped.get("error_svg_id") not in svg_ids:
                         error_failures.append(point["id"])
                 if point.get("n") is not None and not point.get("derived"):
-                    if not point.get("n_column") or mapped.get("n") is None:
+                    if not (point.get("n_column") or point.get("n_evidence", {}).get("valid")) or mapped.get("n") is None:
                         n_failures.append(point["id"])
                     if panel.get("show_sample_size") and not re.search(r"(?<![A-Za-z])n\s*(?:=|varies)", svg_text):
                         n_failures.append(point["id"] + ":not-visible")
@@ -253,6 +254,21 @@ def verify_data_map(graph: dict[str, Any], data_map: dict[str, Any], bundle: dic
                     failures.append(f"{mark.get('mark')}: unknown derivation method {method!r}")
             except (ValueError, TypeError, statistics.StatisticsError) as exc:
                 failures.append(f"{mark.get('mark')}: derivation check failed: {type(exc).__name__}: {exc}")
+            continue
+        if mark.get("reading"):
+            evidence = {"source": mark.get("source"), "quote": mark.get("quote"), "page": mark.get("page"), "region": mark.get("region"), "reading": mark.get("reading")}
+            checked = resolve_evidence(evidence, bundle)
+            if mark.get("reading") == "native_text":
+                if not checked.get("valid") or not numbers_supported(mark.get("value_text", mark.get("value")), checked)[0] or not label_supported(mark.get("x"), checked):
+                    failures.append(f"{mark.get('mark')}: native text observation no longer resolves to verbatim source x/y")
+                if mark.get("error_value") is not None and not numbers_supported(mark.get("error"), checked)[0]:
+                    failures.append(f"{mark.get('mark')}: native text error value is not present verbatim in the observation quote")
+            elif not checked.get("valid") or not checked.get("locator_only") or not mark.get("region"):
+                failures.append(f"{mark.get('mark')}: native visual observation lacks a valid source/page/region locator")
+            if mark.get("n") is not None:
+                n_quote = str(mark.get("n_evidence", {}).get("quote") or "")
+                if not re.search(rf"(?i)\bn\s*=\s*{re.escape(str(mark.get('n')))}(?!(?:\d|\.\d))", n_quote):
+                    failures.append(f"{mark.get('mark')}: observed n lacks an exact sourced n statement")
             continue
         if mark.get("panel") is None or not mark.get("table") or not mark.get("column") or mark.get("row") is None:
             failures.append(f"{mark.get('mark')}: incomplete table/column/row mapping")
