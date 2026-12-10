@@ -6,29 +6,30 @@ A single-case Skill for creating and editing scientific charts whose visible mar
 
 ```sh
 python3 run.py --case /input/case.json --out /app/output
+python3 scaffold.py --case /input/case.json --out /app/work/graph.json
 python3 run.py --case /input/case.json --out /app/output --graph /app/work/graph.json
 ```
 
-The first invocation reads actual materials and produces an early result and a conservative table-mapping baseline. The Agent should inspect the original sources, write a case-specific reviewed graph using `schema/graph.schema.json`, then use the second invocation. Each invocation processes exactly one case. The same graph drives the editable SVG, mappings, annotations, exports, and verification; no runtime network service or external API is used.
+The first invocation reads actual materials and produces an early result and a conservative table-mapping baseline. `scaffold.py` lists every parsed table, column and source ID and writes a reviewable graph draft; after native scientific review, set `extraction=agent_reviewed` (or pass `--reviewed`) and render with the third command. Each invocation processes exactly one case. The same graph drives the editable SVG, mappings, annotations, exports, and verification; no runtime network service or external API is used.
 
 ## Input support
 
 - Inline row objects, arrays, delimited text, and Markdown tables.
 - Local CSV, TSV, JSON, XLSX/XLSM, and text materials; legacy XLS is attempted through the available pandas reader.
-- Original PDF text with page locators through `pdftotext` or pypdf; visual/OCR review remains with the native Agent when extraction is insufficient.
+- Original PDF text with page locators through `pdftotext` or pypdf; conservatively aligned text tables (two-plus-space columns) are recovered with original line quotes. Visual/OCR review remains with the native Agent when extraction is insufficient.
 - Existing editable SVG for targeted source-preserving edits. Raster images are registered but never interpreted from filenames.
 
 Every file/source receives a SHA-256, stable source ID, origin, and available version information. Table records preserve source row numbers and exact row quotes. Undeclared local attachments in the case directory are also discovered, excluding `case.json` and `task.md` as data sources.
 
 ## Reviewed graph and statistics
 
-`graph.json` accepts a top-level `series` list or a `panels` list. Direct points require an exact `{table,column,x_column,row}` locator and matching `x/y` values. Matrix heatmaps may use a column header as x with `x_from_header=true`.
+`graph.json` accepts a top-level `series` list or a `panels` list. For the common table-to-chart case, a compact series needs only `{name,table,x_column,column}`; optional `error_column`, `n_column`, `error_label` and `error_evidence` are carried through expansion. The engine expands every observation into an exact `{table,column,x_column,row}` locator and verifies the value against the original row quote. Explicit point rows remain available for filtered or irregular mappings. Matrix heatmaps may use a column header as x with `x_from_header=true`; a whole matrix row can likewise be declared compactly with `{table,row,x_from_header:true}`.
 
 Raw repeated observations can be rendered as boxplots. The derived record specifies type-7 linear quantiles, Tukey 1.5×IQR fences, extreme-inlier whiskers, outliers, source rows, and n. Alternatively, five precomputed box statistics must each be bound to exact source columns.
 
 Arithmetic means, sample SD (n−1), and SEM (SD/√n) are computed only for an explicit `aggregation`. No significance test, CI, or other statistic is selected automatically. SD/SEM additionally requires exact instruction/header evidence for its meaning. Derived marks retain formulas, all contributing source rows, input point IDs where applicable, and reverse source-cell indices.
 
-Significance labels require an exact source quote, exact numbers, and exactly two source-mentioned targets. Direct error bars and sample sizes require explicit source columns. Axis labels, units, series names, and scientific annotations retain verbatim evidence. No missing values are silently converted to zero.
+Significance labels require an exact source quote, exact numbers, and exactly two source-mentioned targets. When the task requests significance, automatic mapping may transcribe a bracket only from a source line containing a verbatim p-expression and both plotted target labels; duplicates are collapsed and ambiguous lines are left for review. Direct error bars and sample sizes require explicit source columns. Axis labels, units, series names, and scientific annotations retain verbatim evidence. No missing values are silently converted to zero.
 
 ## Outputs
 
@@ -46,7 +47,7 @@ Significance labels require an exact source quote, exact numbers, and exactly tw
 | `probe.json` | Actual runtime libraries, commands, and discovered CJK fonts; no environment secrets |
 | `result.json` | Original contract fields at root plus status, artifacts, evidence, changes, missing information, and verification |
 
-`result.json` distinguishes input parsing (`parse.status`) from task completion (`case_status`). Missing data and unsupported annotations are reported rather than hidden behind a visually complete figure.
+`result.json` distinguishes input parsing (`parse.status`) from task completion (`case_status`). Missing data and unsupported annotations are reported rather than hidden behind a visually complete figure. Automatic mapping records `mapping_confidence` and `mapping_basis`: a single-table mapping whose chart type or plotted columns are stated in the task, with no dropped cells and no ungenerated requested significance content, is `deterministic` and can complete on verification alone; multi-table or otherwise inferred mappings stay `heuristic` and require native review before `complete`.
 
 ## Export and fonts
 
@@ -74,5 +75,6 @@ The Skill does not decide which statistical method is scientifically appropriate
 - `schema/`: tolerant case, reviewed graph, and structured result schemas.
 - `templates/chart.json`: publication layout, typography, and a color-vision-deficiency-safe categorical palette (Okabe–Ito with a supplemental neutral).
 - `examples/`: synthetic minimum input, reviewed graph, and invocation.
+- `scaffold.py`: parsed table/column inventory and reviewable graph-draft generator.
 - `check_pack.py`: file-type, size, UTF-8/LF, frontmatter, symlink, and GitHub-link checks.
 - `VALIDATION.md`: synthetic acceptance matrix, negative controls, actual export chain, and visual-review record.
