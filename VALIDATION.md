@@ -4,10 +4,10 @@ This record concerns only synthetic development fixtures and the documented inte
 
 ## Final pre-release matrix
 
-All 22 end-to-end scenarios passed after the final layout corrections:
+All 27 end-to-end scenarios passed for the second candidate (the first candidate passed 22/22; five scenarios were added or strengthened for the new input paths, status boundary and significance guard):
 
 1. Reviewed example completed with real SVG/PDF/PNG and all six applicable annotation checks.
-2. Automatic baseline produced a figure while retaining explicit native-review uncertainty.
+2. The automatic baseline now completes the fully sourced example: SD error bars, n and one verbatim `p = 0.01` bracket, with duplicate citations of the same bracket collapsed.
 3. Missing `case_id` blocked rather than crashing or reporting success.
 4. Missing `output_contract` blocked.
 5. Source-value mismatches prevented an unsupported figure from being drawn.
@@ -27,7 +27,12 @@ All 22 end-to-end scenarios passed after the final layout corrections:
 19. Deliberate SVG geometry and data-map tampering were detected by independent checks.
 20. Invalid SVG edit targets were handled with explicit missing information.
 21. A completed result validated against `schema/result.schema.json`.
-22. The mechanical package check passed all file, size, encoding, frontmatter, symlink, and GitHub-link rules.
+22. A compact `{table,x_column,column}` series expanded into exact per-cell evidence, preserved SD/n source columns, validated against the graph Schema, and completed.
+23. `scaffold.py --reviewed` produced a draft that round-tripped to a complete reviewed example without hand-written point evidence.
+24. A real PDF containing an aligned text table was recovered with original line quotes and plotted; blank lines inserted by `pdftotext -layout` no longer split the table.
+25. Status boundary: an unambiguous single-table, task-specified mapping completed without a supplied graph, while a two-table ambiguous case stayed `incomplete` with a recorded heuristic-mapping reason.
+26. Significance negative control: a source p-value line naming only one plotted target produced no bracket and kept the case `incomplete` rather than fabricating a comparison.
+27. The mechanical package check passed all file, size, encoding, frontmatter, symlink, and GitHub-link rules.
 
 ## Render and visual inspection
 
@@ -41,6 +46,8 @@ Actual PNGs for the reviewed bar chart, multi-panel chart, heatmap, raw-observat
 python3 check_pack.py .
 python3 run.py --case examples/case.json --out /tmp/sourcebound-chart-auto
 python3 run.py --case examples/case.json --out /tmp/sourcebound-chart-reviewed --graph examples/graph.json
+python3 scaffold.py --case examples/case.json --out /tmp/sourcebound-chart-draft.json --reviewed
+python3 run.py --case examples/case.json --out /tmp/sourcebound-chart-scaffolded --graph /tmp/sourcebound-chart-draft.json
 ```
 
-The reviewed example should finish with `case_status=complete` in the documented local environment. The automatic example intentionally remains `incomplete` because automatic table mapping still requires native scientific review. Export availability and fonts can differ by runtime; inspect `probe.json` and `result.json` rather than inferring success from file extensions.
+Both the reviewed and the automatic example should finish with `case_status=complete` in the documented local environment, because the example's significance bracket is recoverable verbatim. Cases with ambiguous tables, missing values, or unrecoverable requested annotations remain `incomplete` with reasons. Export availability and fonts can differ by runtime; inspect `probe.json` and `result.json` rather than inferring success from file extensions.
