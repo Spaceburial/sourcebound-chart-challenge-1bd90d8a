@@ -1,10 +1,23 @@
 # Attempts — challenge-1bd90d8a
 
-No formal submission has been made. The user authorized exactly three scored submissions. Each submission must be preceded by a publicly accessible GitHub update and anonymous-access verification, followed by local preflight and a new real conversation-record trace. Actual attempt IDs, package hashes, scores, comments, probe output, and available execution logs will be recorded after the corresponding platform responses; no outcome is estimated here.
+The user authorized exactly three scored submissions. Every submission follows: public GitHub update → anonymous-access verification → local preflight and clean-extraction rehearsal → Playground dry-run → formal submit → record the returned evidence. No outcome is estimated.
 
-## First-release candidate
+## Attempt 1 (scored, final)
 
-- The final synthetic acceptance matrix passed 22/22 scenarios. It covered direct and derived source mappings, independent mean/SD/SEM and box-statistic recomputation, bar/line/scatter/box/heatmap/multi-panel rendering, XLSX input, source-preserving SVG edits, CJK fallback, log10 scales, dynamic contracts, controlled failures, and deliberate tamper detection.
-- Actual SVG/PDF/200 dpi PNG previews were generated and inspected for the principal chart types. Layout corrections added full legend/colorbar space, bounded bar/box widths, point-marker inset, and automated text-canvas bounds.
-- The candidate contains no official case data or prepared formal answer. `VALIDATION.md` records the synthetic test scope and environment-dependent limits.
-- Repository-first release: this file still records the pre-submission state. The platform attempt ID and hash will be appended only after the first formal call; the public Git commit and anonymous-access check must precede that call.
+- Attempt ID: **152671**; job 122915; status `scored`; outcome `partial`.
+- **Score: 71.3333 / 100** (`harbor_score`, `scoreIsFinal=true`, `harbor_replay_executed=1`, `trace_factor=1`).
+- Returned summary: "Received and graded in full. Solid — refine for a more complete and rigorous solution."
+- Bundle SHA-256: `cdd719ed18aa55666b978cf3c08fe5f4c7f08af26ffaaf65c1c662a4dd6fceeb` (767,198 bytes, 86 entries, 24 output files).
+- GitHub: `https://github.com/Spaceburial/sourcebound-chart-challenge-1bd90d8a` (public; 24 files byte-verified; anonymous repo page and raw SKILL.md returned HTTP 200).
+- Local evidence: 22/22 synthetic scenarios; clean ZIP extraction with executable `run.py`, valid raw-graph and result Schemas, 31 result checks and real SVG/PDF/200 dpi PNG.
+- Submission incident and resolution: the first upload failed with `Invalid character in header content ["Authorization"]` because the provided token line ended with a carriage return. The CLI had already created record 152671, so the same bundle was re-uploaded to that same record after stripping CR/LF; no second attempt was created.
+- Diagnostics limit: `playground attempt logs` is restricted to the challenge owner/collaborators, so no per-case breakdown, execLog or probe.json was retrievable. `generated_skill.status=unavailable (not_authorized)`, which is expected below the 90-point skill-generation threshold.
+
+## Second candidate (changes made after attempt 1)
+
+- Compact series declaration: `{name,table,x_column,column,error_column,n_column}` expands into exact per-cell evidence, so the runtime Agent no longer hand-writes one evidence object per observation. Explicit rows and aggregations are unchanged.
+- `scaffold.py` lists parsed tables, columns and source IDs and writes a reviewable graph draft; `--reviewed` records that the native Agent checked the mapping.
+- Aligned text tables in PDF/plain text (`pdftotext -layout`, two-plus-space columns) are recovered with original line quotes; blank lines between rows no longer split a table.
+- Status now reflects whether automatic mapping actually guessed: single-table, task-specified mappings with no dropped cells and no ungenerated requested annotations are `deterministic`; multi-table or inferred mappings stay `heuristic` and cannot be `complete` without native review.
+- Significance brackets can be transcribed automatically only from a verbatim p-expression whose source line names both plotted targets; duplicate citations collapse and ambiguous lines still block completion.
+- Local evidence: 27/27 synthetic scenarios, including compact-series Schema validation, scaffold round trip, real-PDF table recovery, the deterministic/heuristic boundary and a significance negative control.
